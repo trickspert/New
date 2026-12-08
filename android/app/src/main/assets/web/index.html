@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>GeoFinder</title>
+  <link rel="stylesheet" href="lib/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>🌍 GeoFinder</h1>
+    <p>Where was this photo taken? Works offline, nothing is uploaded.</p>
+  </header>
+
+  <main>
+    <div id="status" class="status loading"><span class="spinner"></span><span id="status-text">Starting…</span></div>
+
+    <button id="pick" class="primary" disabled>📷 Choose a photo</button>
+    <p class="tip">Tip: you can also <b>Share</b> a photo to GeoFinder from your gallery or camera app.</p>
+
+    <div class="options">
+      <label><input type="checkbox" id="opt-country" checked> Country second opinion (StreetCLIP, more accurate)</label>
+      <label><input type="checkbox" id="opt-online"> Look up full address online (OpenStreetMap)</label>
+    </div>
+
+    <img id="preview" alt="" hidden>
+
+    <section id="result" class="card" hidden>
+      <div id="badge" class="badge"></div>
+      <h2 id="place"></h2>
+      <p id="address" class="address" hidden></p>
+      <p id="coords" class="coords"></p>
+      <div id="conf-wrap">
+        <div class="bar"><div id="conf-bar"></div></div>
+        <p id="hint" class="hint"></p>
+      </div>
+      <p id="countries" class="countries" hidden></p>
+      <p id="exif-note" class="small" hidden></p>
+      <div class="actions">
+        <button id="open-maps">Google Maps</button>
+        <button id="open-earth">Google Earth 3D</button>
+        <button id="copy">Copy coordinates</button>
+      </div>
+    </section>
+
+    <div id="map" hidden></div>
+
+    <section id="regions-card" class="card" hidden>
+      <h3>Most likely regions</h3>
+      <ol id="regions"></ol>
+    </section>
+
+    <section class="card about">
+      <h3>How accurate is it?</h3>
+      <p>If the photo still has its <b>GPS metadata</b>, the location is exact. Otherwise the AI
+        (GeoCLIP + StreetCLIP) estimates it from the pixels. On a benchmark of random roadside photos it named the
+        right country about half the time and was within 200 km about 1 time in 6. Photos showing only trees,
+        hills or sky are much harder (right country ~1 time in 8). The confidence label tells you how far off
+        similar guesses usually were. Check the other regions on the map.</p>
+      <p class="small">Messaging apps and social networks remove GPS data; screenshots never have it. Map data ©
+        OpenStreetMap contributors; imagery © Esri. GeoCLIP (MIT), StreetCLIP (CC BY-NC 4.0, non-commercial use),
+        GeoNames (CC BY 4.0), Leaflet (BSD-2).</p>
+    </section>
+  </main>
+
+  <script src="lib/leaflet.js"></script>
+  <script src="lib/leaflet-heat.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+name: Android APK
+
+# Exports the AI models, checks the Kotlin pipeline against the Python one, builds the
+# APK and publishes it as the "android-latest" GitHub Release.
+on:
+  push:
+    paths:
+      - "android/**"
+      - "geofinder/**"
+      - "scripts/export_mobile.py"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space (models need ~10 GB while exporting)
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache Hugging Face models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-clip-l14-streetclip-v1
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt onnx onnxruntime onnxscript
+
+      - name: Export models and reference data
+        run: |
+          SAMPLE=$(python -c "import geoclip, os; print(os.path.join(os.path.dirname(geoclip.__file__), 'images', 'Kauai.png'))")
+          python scripts/export_mobile.py --golden-images "$SAMPLE" --golden-dir android/core/src/test/resources/golden
+          du -sh android/app/src/main/assets/*
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Test core (parity with Python) and build APK
+        working-directory: android
+        run: ./gradlew --no-daemon :core:test :app:assembleRelease
+
+      - name: Name the APK
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk dist/GeoFinder.apk
+          (cd dist && sha256sum GeoFinder.apk > GeoFinder.apk.sha256)
+          ls -la dist
+
+      - name: Publish release
+        if: github.event_name == 'workflow_dispatch' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-latest --yes --cleanup-tag || true
+          gh release create android-latest dist/GeoFinder.apk dist/GeoFinder.apk.sha256 \
+            --title "GeoFinder for Android (latest build)" \
+            --notes "Offline photo geolocation for Android 9+ (64-bit). Built from ${GITHUB_SHA::7} by GitHub Actions.
+          Install: open this page on your phone, download GeoFinder.apk, open it and allow installing from your browser.
+          Size is ~680 MB because both AI models (GeoCLIP + StreetCLIP) are inside, so it works without internet.
+          StreetCLIP weights are CC BY-NC 4.0: non-commercial use only." \
+            --target "$GITHUB_SHA"

@@ -1,0 +1,12 @@
+Phone pipeline (8-bit weight-only ONNX + int8 gallery, scripts/export_mobile.py --verify-csv) vs desktop app
+200 held-out OpenStreetView-5M test photos, December 2026
+
+embedding cosine fp32 vs int8: GeoCLIP min 0.9990 mean 0.9995 | StreetCLIP min 0.9993 mean 0.9997
+same best pin (<1 km) as desktop: 184/200
+desktop  <25km   3.0%  <200km  16.0%  <750km  54.0%  <2500km  80.0%  median 688 km
+phone    <25km   3.0%  <200km  16.5%  <750km  53.0%  <2500km  79.0%  median 717 km
+
+Earlier attempt with dynamic int8 (quantize_dynamic, per-channel), replaced:
+embedding cosine fp32 vs int8: GeoCLIP min 0.9074 mean 0.9734 | StreetCLIP min 0.9513 mean 0.9834
+same best pin (<1 km) as desktop: 107/200
+phone    <25km   3.0%  <200km  16.5%  <750km  52.0%  <2500km  78.0%  median 722 km

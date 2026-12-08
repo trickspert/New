@@ -70,6 +70,40 @@ python -m geofinder.download           # pre-fetch the models (~3.4 GB)
 python -m geofinder.app
 ```
 
+## Android app (offline)
+
+A native Android app (Android 9+, 64-bit) with **both AI models inside the APK**: it locates photos
+**without internet and without uploading anything**. Internet is only used for map tiles and the optional
+address lookup.
+
+**Install:** on your phone, open the repo's
+[**Releases → android-latest**](https://github.com/trickspert/New/releases/tag/android-latest) page, download
+`GeoFinder.apk` (~720 MB) and open it; allow "install unknown apps" for your browser when asked.
+
+**Use:** tap *Choose a photo*, or *Share* a photo to GeoFinder from your gallery or camera. You get the same answer
+as the desktop app: exact GPS if the file has it, otherwise the AI estimate with confidence, map (streets/satellite),
+heatmap and top 5 regions, plus buttons for Google Maps / Google Earth.
+
+- First start takes ~10-30 s while the models load; each photo then takes a few seconds (phone dependent).
+- Allow *"access your media location"* when asked, or Android hides the GPS data of gallery photos from apps.
+- The APK is signed with a development key (fine for sideloading; not set up for the Play Store).
+
+**How it is built** (all in `.github/workflows/android.yml`, runs on every push):
+1. `scripts/export_mobile.py` converts GeoCLIP's and StreetCLIP's image models to ONNX with 8-bit weight-only
+   quantization (embeddings stay within cosine 0.999 of the full model; plain dynamic int8 only reached 0.97 because
+   of CLIP's activation outliers), and writes the 100K-location gallery, country prompts and an offline city table.
+2. `android/core` is the pipeline in plain Kotlin (preprocessing = exact port of Pillow's bicubic resampler,
+   scoring, StreetCLIP fusion, clustering, place names). Its unit tests run the real ONNX models and check the
+   results against the Python reference.
+3. `android/app` wraps it: ONNX Runtime (models memory-mapped from the APK), photo picker / share target, EXIF,
+   and a Leaflet map UI.
+
+Measured on 200 held-out photos, the phone pipeline is as accurate as the desktop app (see
+`docs/benchmarks/mobile_vs_desktop.txt`).
+
+Build it yourself: run `python scripts/export_mobile.py`, then `cd android && ./gradlew :app:assembleRelease`
+(needs the Android SDK, e.g. from Android Studio).
+
 ## Use
 
 **Web app:** `run.bat` / `./run.sh` (or `python -m geofinder.app`). Upload a photo and it locates it immediately.
@@ -191,7 +225,10 @@ geofinder/
   app.py       web app (Gradio)
   cli.py       command line
   download.py  pre-fetch model weights
-scripts/evaluate.py   accuracy benchmark
+scripts/evaluate.py       accuracy benchmark
+scripts/export_mobile.py  models + data for the Android app
+android/core/             phone pipeline in Kotlin (+ parity tests)
+android/app/              Android app (ONNX Runtime + WebView/Leaflet UI)
 tests/                unit tests (python -m pytest)
 ```
 

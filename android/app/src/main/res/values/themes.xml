@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.GeoFinder" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#0f172a</item>
+        <item name="android:navigationBarColor">#0f172a</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>
