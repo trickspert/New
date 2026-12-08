@@ -78,7 +78,7 @@ address lookup.
 
 **Install:** on your phone, open the repo's
 [**Releases → android-latest**](https://github.com/trickspert/New/releases/tag/android-latest) page, download
-`GeoFinder.apk` (~720 MB) and open it; allow "install unknown apps" for your browser when asked.
+`GeoFinder.apk` (~800 MB) and open it; allow "install unknown apps" for your browser when asked.
 
 **Use:** tap *Choose a photo*, or *Share* a photo to GeoFinder from your gallery or camera. You get the same answer
 as the desktop app: exact GPS if the file has it, otherwise the AI estimate with confidence, map (streets/satellite),
