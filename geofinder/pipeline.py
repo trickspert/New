@@ -60,15 +60,15 @@ class GeoFinder:
     def __init__(
         self,
         device: str | None = None,
-        use_country_prior: bool = False,
+        use_country_prior: bool = True,
         country_weight: float = 1.0,
         online_names: bool = False,
         clip_path: str | None = None,
         streetclip_path: str | None = None,
         top_k: int = 2000,
         link_km: float = 250.0,
-        multi_view: bool = True,
-        refine: bool = True,
+        multi_view: bool = False,
+        refine: bool = False,
     ):
         self.device = device
         self.use_country_prior = use_country_prior
@@ -139,8 +139,14 @@ class GeoFinder:
         return lat, lon, probs, clusters
 
     def pin_for(self, feat, lat, lon, cluster: Cluster) -> tuple[float, float]:
+        """Pin for a region: its most likely gallery location (optionally refined).
+
+        The gallery coordinates are places where real photos were taken, which
+        measured better than the region's weighted centre or a refined pin.
+        """
+        top = int(cluster.members[0])  # members are in descending probability order
         if not self.refine:
-            return cluster.lat, cluster.lon
+            return float(lat[top]), float(lon[top])
         m = cluster.members[:64]
         return self.locator.refine(
             feat,
@@ -158,7 +164,7 @@ class GeoFinder:
 
         regions = []
         for i, c in enumerate(clusters[:n_regions]):
-            plat, plon = self.pin_for(feat, lat, lon, c) if i == 0 else (c.lat, c.lon)
+            plat, plon = self.pin_for(feat, lat, lon, c)
             regions.append(Region(plat, plon, c.mass, c.radius_km, self.namer.describe(plat, plon)))
         t2 = time.perf_counter()
 

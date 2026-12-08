@@ -1,0 +1,22 @@
+
+estimator                <1km    <25km   <200km   <750km  <2500km  median km  country
+-------------------------------------------------------------------------------------
+stock                    0.0%     0.8%     2.5%     9.2%    31.7%       6378    13.3%
+app                      0.0%     0.8%     1.7%    10.0%    34.2%       6948    11.7%
+app_sc                   0.0%     0.8%     1.7%    10.8%    31.7%       7280    13.3%
+(n = 120 photos)
+
+Confidence calibration (app):
+  confidence 0%-20%: n=  96  <25km   0.0%  <200km   0.0%  <750km   5.2%  median 7770 km
+  confidence 20%-40%: n=  20  <25km   0.0%  <200km   5.0%  <750km  25.0%  median 1272 km
+  confidence 40%-60%: n=   2  <25km  50.0%  <200km  50.0%  <750km  50.0%  median 3417 km
+  confidence 60%-80%: n=   2  <25km   0.0%  <200km   0.0%  <750km  50.0%  median 1593 km
+
+Confidence calibration (app_sc):
+  confidence 0%-20%: n=  66  <25km   0.0%  <200km   0.0%  <750km   3.0%  median 8450 km
+  confidence 20%-40%: n=  37  <25km   0.0%  <200km   2.7%  <750km  18.9%  median 3845 km
+  confidence 40%-60%: n=   9  <25km   0.0%  <200km   0.0%  <750km  22.2%  median 6881 km
+  confidence 60%-80%: n=   6  <25km  16.7%  <200km  16.7%  <750km  33.3%  median 2071 km
+  confidence 80%-100%: n=   2  <25km   0.0%  <200km   0.0%  <750km   0.0%  median 3960 km
+
+Per-photo results written to final_nature.csv

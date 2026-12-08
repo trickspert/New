@@ -50,7 +50,7 @@ if %errorlevel%==0 (
 rem --- 4. everything else ---
 "%VPY%" -m pip install -r requirements.txt || goto :fail
 
-rem --- 5. download the AI model now (~1.7 GB) so the first photo is fast ---
+rem --- 5. download the AI model now (~3.4 GB) so the first photo is fast ---
 "%VPY%" -m geofinder.download || goto :fail
 
 echo.

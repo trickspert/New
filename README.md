@@ -10,27 +10,34 @@ It works in two stages:
 2. **AI estimate:** otherwise it uses **[GeoCLIP](https://github.com/VicenteVivan/geo-clip)** (NeurIPS 2023,
    trained on 4.7 million geotagged Flickr photos from all over the world). It compares the image against
    100,000 locations on Earth, then:
-   - looks at **several crops** of the photo (both edges of wide shots, and the whole frame), not just the centre;
+   - re-weights them with a **country second opinion** from [StreetCLIP](https://huggingface.co/geolocal/StreetCLIP)
+     (a CLIP model further trained to recognise countries). On the benchmark this raised the right-country
+     rate from ~44% to ~51%;
    - groups the guesses into **regions** with a confidence and a ± km radius;
-   - **refines the pin** with a fine search, because the model can score *any* coordinate, not only its 100K grid;
-   - optional **country second opinion** from [StreetCLIP](https://huggingface.co/geolocal/StreetCLIP);
-   - names the place offline (GeoNames), or with a full address from OpenStreetMap if you tick that box.
+   - names the place offline (GeoNames), or with a full address from OpenStreetMap if you tick that box;
+   - draws everything on an interactive map (streets + satellite) with a heatmap of the model's belief.
 
 ## How accurate is it, honestly?
 
-Measured on photos with a known location (see [Accuracy](#accuracy) for the numbers and how to rerun it).
-In short, **the country or region is usually right; the city sometimes; the exact street rarely.**
-No public model can pinpoint a random photo of trees or sky to the metre, because there isn't enough
-information in the pixels. Things that help a lot: roads, signs, road markings, buildings, vegetation type,
-soil colour, mountains with a distinctive shape, coastline, landmarks.
+Measured on 820 photos with a known location (full numbers in [Accuracy](#accuracy)):
 
-The confidence number is meaningful: high-confidence answers are far more often right (table below),
-so treat anything under ~30% as a hint and check the other regions on the map.
+- **Everyday roadside photos from random places:** right country **~54%** of the time, within 750 km ~49%,
+  within 200 km ~16%, within 25 km ~2%.
+- **Photos showing only trees, hills and sky** (the road cropped away): right country only **~13%**, typical error
+  thousands of km. There is very little location information in such pixels, and no public model fixes that.
+- **Exact GPS** whenever the file still has its metadata: that is the only way to get metre-level accuracy.
+
+Famous places and distinctive scenery (landmarks, coastlines, well-known mountains) do much better than random
+roadsides; GeoCLIP's paper reports ~35% within 25 km on the Im2GPS3k Flickr benchmark, which is full of those.
+Things in a photo that help: roads, signs, road markings, buildings, vegetation type, soil colour, distinctive
+mountain shapes, coastline. Each result comes with a confidence label that says how far off similar guesses
+were on the benchmark.
 
 ## Install
 
-You need **Python 3.11, 3.12 or 3.13** (3.13 recommended) and ~6 GB free disk space
-(PyTorch + the 1.7 GB model). A GPU is optional; on a normal CPU each photo takes a few seconds.
+You need **Python 3.11, 3.12 or 3.13** (3.13 recommended) and ~8 GB free disk space
+(PyTorch + two 1.7 GB models). It uses ~4.5 GB of RAM, so 8 GB or more is recommended. A GPU is optional; on a normal CPU each photo takes
+a couple of seconds once the models are loaded (loading takes ~20-30 s at start-up).
 
 > **Why the original GeoCLIP probably didn't install for you:** the current `geoclip` package (1.3) requires
 > **Python ≥ 3.11 and Pillow 13**. On Python 3.10 or older, pip fails or picks an old version that breaks with
@@ -41,7 +48,7 @@ You need **Python 3.11, 3.12 or 3.13** (3.13 recommended) and ~6 GB free disk sp
 
 1. Install Python 3.13 from <https://www.python.org/downloads/> and **tick "Add python.exe to PATH"**.
 2. Download this repo (green **Code** button → **Download ZIP**, then unzip) or `git clone` it.
-3. Double-click **`install.bat`** (one time, ~5-15 minutes; it downloads PyTorch and the AI model).
+3. Double-click **`install.bat`** (one time, ~5-15 minutes; it downloads PyTorch and the two AI models).
 4. Double-click **`run.bat`**. Your browser opens at <http://127.0.0.1:7860>.
 
 ### macOS / Linux
@@ -59,7 +66,7 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate      macOS/Linux: source .venv/bin/activate
 pip install torch torchvision          # or the right command from pytorch.org for your GPU
 pip install -r requirements.txt
-python -m geofinder.download           # pre-fetch the model (~1.7 GB)
+python -m geofinder.download           # pre-fetch the models (~3.4 GB)
 python -m geofinder.app
 ```
 
@@ -68,8 +75,8 @@ python -m geofinder.app
 **Web app:** `run.bat` / `./run.sh` (or `python -m geofinder.app`). Upload a photo and it locates it immediately.
 
 - *Use GPS from photo metadata*: untick to test what the AI alone would say.
-- *Country second opinion (StreetCLIP)*: adds a second model (one-time 1.7 GB download). See the accuracy
-  table for when it helps. Its licence is CC BY-NC 4.0 (**non-commercial only**).
+- *Country second opinion (StreetCLIP)*: on by default because it measurably helps (see [Accuracy](#accuracy)).
+  Its licence is CC BY-NC 4.0 (**non-commercial use only**). Untick it, or start with `--no-streetclip`, to skip it.
 - *Look up full address online*: uses OpenStreetMap Nominatim (needs internet, max 1 lookup/second).
 - The map has **Streets / Satellite** layers, a heatmap of everywhere the model considered, circles for each
   region, and links to Google Maps / Google Earth 3D for checking the terrain yourself.
@@ -82,7 +89,8 @@ python -m geofinder photo.jpg                     # one photo
 python -m geofinder C:\Users\me\Pictures\trip     # a whole folder
 python -m geofinder photo.jpg --map maps          # also save an interactive map (maps/photo_map.html)
 python -m geofinder photo.jpg --json              # machine-readable output
-python -m geofinder photo.jpg --streetclip --online --no-exif
+python -m geofinder photo.jpg --online --no-exif   # full address; ignore GPS in the file
+python -m geofinder photo.jpg --no-streetclip      # GeoCLIP only (faster, less accurate)
 ```
 
 Example output:
@@ -104,7 +112,7 @@ Example output:
 ```python
 from geofinder import GeoFinder
 
-gf = GeoFinder()                      # GeoFinder(use_country_prior=True) for StreetCLIP
+gf = GeoFinder()                      # GeoFinder(use_country_prior=False) to skip StreetCLIP
 r = gf.locate("photo.jpg")
 print(r.source, r.lat, r.lon, r.radius_km, r.confidence, r.place["label"])
 for region in r.regions:
@@ -113,7 +121,36 @@ for region in r.regions:
 
 ## Accuracy
 
-ACCURACY_TABLE
+Test data: the **OpenStreetView-5M** test split (street-level photos from 144 countries, true GPS known), shard 0
+(1,000 photos). 300 of them were used to choose the defaults; the table below is on the **other 700**, which played
+no part in any choice. "Nature only" is 120 of those photos cropped to their top 45% (trees, hillsides, sky),
+with the road, signs and cars cut away. CPU, December 2026, geoclip 1.3.0.
+
+| Photos | Method | <25 km | <200 km | <750 km | <2500 km | median error | right country |
+|---|---|---|---|---|---|---|---|
+| 700 held-out | GeoCLIP alone (its own `predict()`) | 2.0% | 14.3% | 45.7% | 75.1% | 849 km | 47.6% |
+| 700 held-out | **GeoFinder default (GeoCLIP + StreetCLIP)** | **2.1%** | **16.1%** | **48.9%** | **79.6%** | **777 km** | **54.0%** |
+| 120 nature only | GeoCLIP alone | 0.8% | 2.5% | 9.2% | 31.7% | 6378 km | 13.3% |
+| 120 nature only | GeoFinder default | 0.8% | 1.7% | 10.8% | 31.7% | 7280 km | 13.3% |
+
+**Tried and dropped** (measured on the 300 tuning photos, no improvement): averaging several crops of the photo
+(both edges plus the letterboxed full frame), the probability-weighted centre of the best region, and a
+fine-grained pin search using GeoCLIP's continuous location encoder. They are still in the code
+(`GeoFinder(multi_view=True, refine=True)`, `evaluate.py --ablation`) if you want to experiment.
+
+**What the confidence means** (default mode, 700 held-out photos):
+
+| confidence | photos | within 200 km | within 750 km | median error |
+|---|---|---|---|---|
+| under 20% | 85 | 5% | 31% | 1691 km |
+| 20-80% | 568 | 16% | 51% | ~700 km |
+| 80% and up | 47 | 43% | 62% | 287 km |
+
+With the country second opinion switched off, the raw number is better calibrated: at 80%+, 12 of 15 guesses
+were within 200 km (median 84 km); under 20%, median error was 1774 km.
+
+Keep in mind: this benchmark is street-level imagery from rural and suburban roads, which is harder than typical
+holiday photos, and 700 photos give roughly ±4 percentage points of uncertainty on each figure.
 
 Reproduce or test on your own photos with known locations (a CSV with `path,lat,lon`):
 
@@ -132,9 +169,10 @@ python scripts/evaluate.py --csv my_photos.csv --streetclip
 
 | Problem | Fix |
 |---|---|
+| `install.bat` closes instantly / "py is not recognized" | Reinstall Python from python.org with *Add python.exe to PATH* and the *py launcher* ticked. |
 | `Python 3.11, 3.12 or 3.13 was not found` | Install Python 3.13 from python.org, tick *Add to PATH*, rerun `install.bat`. |
 | Download of the model fails / very slow | Check internet; the model comes from huggingface.co. Rerun `python -m geofinder.download`. |
-| `No space left on device` | Free ~6 GB. Models live in `%USERPROFILE%\.cache\huggingface`; set `HF_HOME` to move them. |
+| `No space left on device` | Free ~8 GB. Models live in `%USERPROFILE%\.cache\huggingface`; set `HF_HOME` to move them. |
 | Map is blank | The map tiles load from the internet (OpenStreetMap / Esri); check your connection. |
 | HEIC photos from iPhone | Supported via `pillow-heif` (installed automatically). |
 | Out of memory on GPU | `run.bat --device cpu` |

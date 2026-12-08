@@ -67,3 +67,11 @@ def test_jitter_stays_valid_and_near():
 def test_softmax_is_stable():
     p = softmax(np.array([1000.0, 1000.0]))
     assert p == pytest.approx([0.5, 0.5])
+
+
+def test_cluster_members_start_with_most_likely():
+    lats = np.array([10.0, 10.1, 10.2])
+    lons = np.array([10.0, 10.1, 10.2])
+    probs = np.array([0.2, 0.5, 0.3])
+    (c,) = cluster_candidates(lats, lons, probs, link_km=100)
+    assert c.members[0] == 1  # pin_for relies on this ordering

@@ -24,9 +24,10 @@ Upload any photo: streets, buildings, beaches, **mountains, forests, even mostly
 2. Otherwise the **GeoCLIP** AI model (NeurIPS 2023, trained on 4.7M geotagged photos) estimates it from the pixels
    and shows a heatmap, the most likely regions and how sure it is.
 
-*The model gives estimates, not certainties: it is usually right about the region or country, sometimes the city,
-rarely the exact street. Plain sky or generic forest has very little signal; landmarks, roads, signs,
-vegetation, architecture and terrain all help.*
+*These are estimates, not certainties. On a benchmark of random roadside photos it named the right country about
+half the time and was within 200 km about 1 time in 6. Photos showing only trees, hills and sky are much harder:
+there it got the country right only ~1 time in 8. The confidence label under the result says how far off guesses
+like it usually were. Always check the other regions on the map, e.g. in Satellite view.*
 """
 
 EMPTY_MAP = "<div style='height:560px;display:flex;align-items:center;justify-content:center;color:#888'>map appears here</div>"
@@ -63,7 +64,9 @@ def make_handler(gf: GeoFinder):
                       f"({g.confidence:.0%} confidence).</sub>")
         else:
             conf = res.confidence
-            verdict = "fairly confident" if conf >= 0.6 else "unsure, check the other regions" if conf >= 0.3 else "low confidence, treat as a rough hint"
+            from .cli import confidence_hint
+
+            verdict = confidence_hint(conf, bool(res.countries))
             md.append(f"### 📍 Best guess: {html.escape(res.place.get('label', ''))}")
             if res.place.get("address"):
                 md.append(html.escape(res.place["address"]))
@@ -94,7 +97,7 @@ def build_ui(gf: GeoFinder) -> gr.Blocks:
                 preview = gr.Image(label="Preview", interactive=False, height=280)
                 use_exif = gr.Checkbox(value=True, label="Use GPS from photo metadata when present")
                 use_sc = gr.Checkbox(value=gf.use_country_prior,
-                                     label="Country second opinion (StreetCLIP, +1.7 GB first time, non-commercial licence)")
+                                     label="Country second opinion (StreetCLIP): more accurate, non-commercial licence")
                 online = gr.Checkbox(value=False, label="Look up full address online (OpenStreetMap)")
                 btn = gr.Button("📍 Find location", variant="primary")
             with gr.Column(scale=3):
@@ -113,14 +116,15 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=7860)
     ap.add_argument("--share", action="store_true", help="also create a temporary public gradio.live link")
     ap.add_argument("--device", default=None, help="cpu, cuda, mps (default: auto)")
-    ap.add_argument("--streetclip", action="store_true", help="enable the StreetCLIP country opinion by default")
+    ap.add_argument("--no-streetclip", action="store_true",
+                    help="untick the StreetCLIP country opinion by default (faster, less accurate)")
     ap.add_argument("--no-browser", action="store_true")
     args = ap.parse_args(argv)
 
-    gf = GeoFinder(device=args.device, use_country_prior=args.streetclip)
-    print("Loading GeoCLIP (first run downloads ~1.7 GB from Hugging Face)...")
+    gf = GeoFinder(device=args.device, use_country_prior=not args.no_streetclip)
+    print("Loading models (first run downloads ~1.7 GB each from Hugging Face)...")
     _ = gf.locator
-    if args.streetclip:
+    if gf.use_country_prior:
         _ = gf.country_model
     print(f"Model ready on {gf.locator.device}.")
     build_ui(gf).queue(default_concurrency_limit=1).launch(
